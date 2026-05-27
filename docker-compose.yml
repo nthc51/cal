@@ -1,0 +1,50 @@
+services:
+
+  # ── App: Calendar Backend ──────────────────────────────────────
+  app:
+    build:
+      context: .
+      target: development        # đổi thành "production" khi deploy
+    container_name: calendar-be
+    restart: unless-stopped
+    ports:
+      - "5000:5000"
+    env_file:
+      - .env                     # đọc MONGO_URI, JWT_SECRET, ... từ .env
+    environment:
+      - NODE_ENV=development
+    volumes:
+      - .:/app                   # mount code vào container (hot reload)
+      - /app/node_modules        # giữ node_modules của container, không bị ghi đè
+    networks:
+      - calendar-network
+    depends_on:
+      mongo:
+        condition: service_healthy
+
+  # ── MongoDB local (dùng thay cho Atlas khi dev offline) ────────
+  mongo:
+    image: mongo:7
+    container_name: calendar-mongo
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    environment:
+      MONGO_INITDB_DATABASE: calendar_db
+    volumes:
+      - mongo_data:/data/db      # persist data kể cả khi container restart
+    networks:
+      - calendar-network
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+networks:
+  calendar-network:
+    driver: bridge
+
+volumes:
+  mongo_data:
